@@ -1,0 +1,233 @@
+HEADER PATTERNS FOR JUDGMENTS (-t judgments)
+
+What it does
+  The patterns you pass are tried before the built-in tiers of detect_header_pre.
+  They are tried in the order given: pattern 1 over the whole document first, then
+  pattern 2, and so on. The first one that matches fixes where the header (pre_header)
+  ends. If none matches, the built-in logic runs exactly as before.
+  Without the option nothing changes at all. For any type but judgments it is ignored.
+
+Ways to pass it (all give the same result)
+  1. A source name         -hp delhi
+  2. A list of patterns    -hp oral_order,order_start,judge_start
+     (or repeat the flag   -hp oral_order -hp order_start -hp judge_start)
+  3. Python                Main(..., header_patterns='delhi')
+                           Main(..., header_patterns=['oral_order', 'order_start'])
+  A source name carries the source's own rules (guards, no-header sources) too.
+  A list is exactly what you write: use 'name@guard' to attach a guard to a pattern.
+
+Extra entries a list may hold
+  re:<regex>        your own regex; rows are joined as '\n' + text, so start it with \n
+                    and end it at the end of a row (a '\n' follows every row).
+                    A regex with commas must be its own -hp argument.
+  name@guard        guard on that pattern, one of: late_start, second_occurrence
+                    late_start         drop the match when it lies too far into the text
+                                       (start + end > 4/5 of the text, the consumer_state rule)
+                    second_occurrence  take the next match after the first one when it lies in
+                                       the first 2/3 of the text (the kerala order_start rule)
+
+What every pattern also understands
+  The heading patterns (by_court, common_judgment, itat_order_start, judgement_start, oral_order, order_judgment_variants, order_start, present)
+  are tried together with a spaced / decorated form of the same words, the way the
+  built-in tiers read them: 'O R D E R', '::ORDER::', ':::JUDGMENT:::', '-::JUDGMENT::-',
+  'ORDER:::', 'AWARD-::', with the Indic words of detect_header_pre. The extra form sits at the
+  same priority as the original pattern and has to end the row.
+  Every match is also checked like the built-in tiers: a match on a closing row (no full-width
+  text after it) is ignored.
+
+Where the header ends
+  para_num_start is a body start: the row it matches is body, the row before it ends the header.
+  Every other pattern ends the header at the row where the match ends, that row included.
+
+Patterns
+  allbd_judge          header end
+  by_court             header end, spaced/decorated form
+  cat_member           header end
+  cat_per              header end
+  cci_order            header end
+  cic_info             header end
+  common_judgment      header end, spaced/decorated form
+  date_end             header end
+  date_end_cic         header end
+  date_end_jh1         header end
+  date_end_jh2         header end
+  date_end_patna       header end
+  dot_line             header end
+  facts_start          header end
+  honourable_justice   header end
+  honourable_start     header end
+  itat_order_start     header end, spaced/decorated form
+  itat_per             header end
+  judge_start          header end
+  judge_start2         header end
+  judgement_start      header end, spaced/decorated form
+  justice_coram        header end
+  justice_line         header end
+  manu_judge           header end
+  member_end           header end
+  oral_order           header end, spaced/decorated form
+  order_judgment_variants header end, spaced/decorated form
+  order_start          header end, spaced/decorated form
+  orissa_judge_start   header end
+  para_num_start       body start
+  per_coram            header end
+  per_honable          header end
+  per_honourable       header end
+  per_judge            header end
+  per_justice          header end
+  petlawyer            header end
+  present              header end, spaced/decorated form
+  resplawyer           header end
+  respondent_end       header end
+
+Sources
+
+  allahabad
+    by name : -hp allahabad
+    as list : -hp allbd_judge,order_start,judge_start,dot_line,facts_start
+    python  : header_patterns=['allbd_judge', 'order_start', 'judge_start', 'dot_line', 'facts_start']
+
+  amravati
+    by name : -hp amravati
+    as list : -hp order_judgment_variants,per_honourable,honourable_justice,justice_coram,judge_start,per_justice,respondent_end,para_num_start
+    python  : header_patterns=['order_judgment_variants', 'per_honourable', 'honourable_justice', 'justice_coram', 'judge_start', 'per_justice', 'respondent_end', 'para_num_start']
+
+  cci
+    by name : -hp cci
+    as list : -hp cci_order,oral_order,order_start,judge_start
+    python  : header_patterns=['cci_order', 'oral_order', 'order_start', 'judge_start']
+
+  chattisgarh
+    by name : -hp chattisgarh
+    as list : -hp per_judge,order_start,judge_start,dot_line,facts_start,respondent_end,para_num_start,date_end,justice_line,by_court
+    python  : header_patterns=['per_judge', 'order_start', 'judge_start', 'dot_line', 'facts_start', 'respondent_end', 'para_num_start', 'date_end', 'justice_line', 'by_court']
+
+  chattisgarhnic
+    by name : -hp chattisgarhnic
+    as list : -hp per_judge,order_start,judge_start,dot_line,facts_start,respondent_end,para_num_start,date_end,justice_line,by_court
+    python  : header_patterns=['per_judge', 'order_start', 'judge_start', 'dot_line', 'facts_start', 'respondent_end', 'para_num_start', 'date_end', 'justice_line', 'by_court']
+
+  chennai
+    by name : -hp chennai
+    as list : -hp common_judgment,oral_order,order_start,judge_start
+    python  : header_patterns=['common_judgment', 'oral_order', 'order_start', 'judge_start']
+
+  cic
+    by name : -hp cic
+    as list : -hp oral_order,order_start,cic_info,facts_start,date_end_cic,respondent_end
+    python  : header_patterns=['oral_order', 'order_start', 'cic_info', 'facts_start', 'date_end_cic', 'respondent_end']
+
+  consumer_state
+    by name : -hp consumer_state
+    as list : -hp per_honable@late_start,order_start@late_start,member_end@late_start,para_num_start@late_start,justice_line@late_start,respondent_end@late_start
+    python  : header_patterns=['per_honable@late_start', 'order_start@late_start', 'member_end@late_start', 'para_num_start@late_start', 'justice_line@late_start', 'respondent_end@late_start']
+
+  debates
+    no header: the whole document is judgment text
+    by name : -hp debates
+    python  : header_patterns='debates'
+
+  default
+    by name : -hp default
+    as list : -hp oral_order,order_start,common_judgment,judge_start,judge_start2,dot_line,facts_start,respondent_end,para_num_start,date_end,justice_line,by_court
+    python  : header_patterns=['oral_order', 'order_start', 'common_judgment', 'judge_start', 'judge_start2', 'dot_line', 'facts_start', 'respondent_end', 'para_num_start', 'date_end', 'justice_line', 'by_court']
+
+  delhi
+    by name : -hp delhi
+    as list : -hp oral_order,order_start,judge_start,facts_start,respondent_end,para_num_start
+    python  : header_patterns=['oral_order', 'order_start', 'judge_start', 'facts_start', 'respondent_end', 'para_num_start']
+
+  gujarat
+    by name : -hp gujarat
+    as list : -hp oral_order,order_start,dot_line
+    python  : header_patterns=['oral_order', 'order_start', 'dot_line']
+
+  himachal_pradesh
+    by name : -hp himachal_pradesh
+    as list : -hp per_justice,oral_order,by_court,judge_start,order_start
+    python  : header_patterns=['per_justice', 'oral_order', 'by_court', 'judge_start', 'order_start']
+
+  jharkhand
+    by name : -hp jharkhand
+    as list : -hp by_court,per_judge,date_end_jh1,date_end_jh2,oral_order,dot_line,para_num_start
+    python  : header_patterns=['by_court', 'per_judge', 'date_end_jh1', 'date_end_jh2', 'oral_order', 'dot_line', 'para_num_start']
+
+  jodhpur
+    by name : -hp jodhpur
+    as list : -hp by_court,order_start,dot_line,honourable_start,judge_start,present
+    python  : header_patterns=['by_court', 'order_start', 'dot_line', 'honourable_start', 'judge_start', 'present']
+
+  kerala
+    by name : -hp kerala
+    as list : -hp oral_order,order_start@second_occurrence,common_judgment,judge_start,judge_start2,dot_line,facts_start,respondent_end,para_num_start,date_end,justice_line,by_court
+    python  : header_patterns=['oral_order', 'order_start@second_occurrence', 'common_judgment', 'judge_start', 'judge_start2', 'dot_line', 'facts_start', 'respondent_end', 'para_num_start', 'date_end', 'justice_line', 'by_court']
+
+  lawcomission
+    no header: the whole document is judgment text
+    by name : -hp lawcomission
+    python  : header_patterns='lawcomission'
+
+  loksabha
+    no header: the whole document is judgment text
+    by name : -hp loksabha
+    python  : header_patterns='loksabha'
+
+  madrasjudis
+    by name : -hp madrasjudis
+    as list : -hp common_judgment,oral_order,order_start,judge_start
+    python  : header_patterns=['common_judgment', 'oral_order', 'order_start', 'judge_start']
+
+  manupatra
+    by name : -hp manupatra
+    as list : -hp manu_judge,judgement_start,order_start
+    python  : header_patterns=['manu_judge', 'judgement_start', 'order_start']
+
+  orissa
+    by name : -hp orissa
+    as list : -hp orissa_judge_start,date_end_jh1,date_end_jh2,oral_order,dot_line,para_num_start
+    python  : header_patterns=['orissa_judge_start', 'date_end_jh1', 'date_end_jh2', 'oral_order', 'dot_line', 'para_num_start']
+
+  patna
+    by name : -hp patna
+    as list : -hp per_honable,by_court,date_end_patna,orissa_judge_start,date_end_jh2,present,oral_order,order_start,date_end,dot_line,facts_start,judge_start,para_num_start
+    python  : header_patterns=['per_honable', 'by_court', 'date_end_patna', 'orissa_judge_start', 'date_end_jh2', 'present', 'oral_order', 'order_start', 'date_end', 'dot_line', 'facts_start', 'judge_start', 'para_num_start']
+
+  patna_orders
+    by name : -hp patna_orders
+    as list : -hp per_honable,by_court,date_end_patna,orissa_judge_start,date_end_jh2,present,oral_order,order_start,date_end,dot_line,facts_start,judge_start,para_num_start
+    python  : header_patterns=['per_honable', 'by_court', 'date_end_patna', 'orissa_judge_start', 'date_end_jh2', 'present', 'oral_order', 'order_start', 'date_end', 'dot_line', 'facts_start', 'judge_start', 'para_num_start']
+
+  rajasthan
+    by name : -hp rajasthan
+    as list : -hp by_court,resplawyer,petlawyer,dot_line,respondent_end
+    python  : header_patterns=['by_court', 'resplawyer', 'petlawyer', 'dot_line', 'respondent_end']
+
+  sebisat
+    by name : -hp sebisat
+    as list : -hp per_justice,order_start,judge_start,para_num_start,respondent_end
+    python  : header_patterns=['per_justice', 'order_start', 'judge_start', 'para_num_start', 'respondent_end']
+
+  itat*  (any source name starting with 'itat', e.g. itat_mumbai)
+    by name : -hp itat_mumbai
+    as list : -hp itat_per,oral_order,order_start,itat_order_start
+    python  : header_patterns=['itat_per', 'oral_order', 'order_start', 'itat_order_start']
+
+  cat*  (any source name starting with 'cat', e.g. cat_mumbai)
+    by name : -hp cat_mumbai
+    as list : -hp cat_member,cat_per,oral_order,order_start,itat_order_start
+    python  : header_patterns=['cat_member', 'cat_per', 'oral_order', 'order_start', 'itat_order_start']
+
+Notes
+  The pattern texts are copied unchanged from indianlaw/utils/judgment_header.py, quirks included:
+  date_end_jh2 has '\ d{1,2}' (a literal space and 'd') where '\d{1,2}' was probably meant, so
+  it does not match real dates there either; itat_order_start is not anchored to a row start.
+  consumer_state's late_start rule uses start + end of the match, as the original does.
+  A pattern that matches nothing, or only on a closing row, falls through to the next one,
+  and when none matches the built-in tiers run.
+
+Adding a source or a pattern later
+  register_source(name, entries)               in source/HeaderPatterns.py
+  register_pattern(name, regex, flags, body_start, phrases, indic, tail)
+  register_guard(name, function(regex, full, match))
+  Nothing else changes: the name works at once as -hp NAME / header_patterns=NAME.
+

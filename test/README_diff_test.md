@@ -88,6 +88,15 @@ regulations.pdf,sebi,false,3,
   `test_cases.csv` for an example (one row left blank to exercise the default
   `chromelens` path, one forcing `tesseract`)
 
+- **header_patterns**: `-hp` — where a `judgments` row's header (`pre_header`)
+  ends is looked for with these patterns first, before the built-in tiers
+  (optional; the last column of both csvs, **empty on every row**, and a
+  blank or missing cell leaves the pipeline's own logic untouched). Either one
+  source name (`delhi`) or a comma separated list of pattern names, each
+  optionally `name@guard` or `re:<regex>` (`oral_order,order_start,judge_start`);
+  quote the cell when it holds commas. Every source and how to pass it:
+  `header_patterns_by_source.txt`. Only `judgments` rows use it
+
 ### 3. Run the Diff Test
 ```bash
 # Run from project root directory

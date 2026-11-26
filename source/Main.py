@@ -21,6 +21,7 @@ from .Acts import Acts
 from .SebiCirculars import SebiCirculars
 from .Amendment import Amendment
 from .Utils import *
+from .HeaderPatterns import HeaderPatternSpec
 from .FontMapper import DynamicFontMapper
 from .Manifest import IIIFManifest
 from .Figure import PageImages
@@ -624,7 +625,7 @@ class Main:
                  attribution=None, figure_text=False, font_conv_map=None,
                  ocr_engine_image_text="tesseract", font_model=None, font_lang=None,
                  font_detect=True, show_fonts=False, ocr_engine_pdf_parser=None,
-                 keep_xml=False): #start,end,is_amendment_pdf,output_dir, pdf_type):
+                 keep_xml=False, header_patterns=None): #start,end,is_amendment_pdf,output_dir, pdf_type):
         self.logger = logging.getLogger('source.Main')
         # names this run's files in the shared cache directories, see
         # get_run_cache_pdf()
@@ -716,6 +717,13 @@ class Main:
         self.total_pgs = 0
         self.all_pgs = {}
         self.pdf_type = pdf_type  # Store pdf_type for later use
+        self.header_pattern_spec = HeaderPatternSpec.from_value(header_patterns)
+        if self.header_pattern_spec is not None and pdf_type != 'judgments':
+            self.logger.warning(
+                f"[!] header patterns (-hp) only apply to the 'judgments' type, "
+                f"ignoring them for '{pdf_type}'."
+            )
+            self.header_pattern_spec = None
         self.has_doc_end = has_doc_end
         self.is_amendment_pdf = is_amendment_pdf
         self.has_side_notes = has_side_notes
@@ -4654,6 +4662,16 @@ class Main:
         hit = None
         hit_row = None
 
+        if self.header_pattern_spec is not None:
+            if self.header_pattern_spec.zero_start:
+                self.logger.info(f"Header patterns '{self.header_pattern_spec.label}' say this source has no header")
+                return
+            source_hit = self.header_pattern_spec.locate(rows, closing_match, self.logger)
+            if source_hit is not None:
+                hit = source_hit
+                hit_row = rows[hit]
+                tiers = []
+
         for tier_idx, tier in enumerate(tiers, start=1):
 
             built = ""
@@ -5409,6 +5427,15 @@ def get_arg_parser():
                                'made of it, as data-detected-font="CLASS". '
                                'Html output only, so it does nothing for the types written '
                                'as bluebell (%s).' % ' | '.join(sorted(BLUEBELL_PDF_TYPES)))
+    parser.add_argument('-hp', '--header-patterns', dest = 'header_patterns', action = 'append',
+                        required = False, default = None, metavar = 'SOURCE|PATTERN[,PATTERN..]',
+                        help = 'judgments only: where the header (pre_header) ends is looked '
+                               'for with these patterns first, in the order given, before the '
+                               'built-in tiers (which stay the fallback). Either one source '
+                               'name (-hp delhi) or a list of pattern names, optionally '
+                               'name@guard or re:<regex> (-hp oral_order,order_start,judge_start). '
+                               'Repeat the option or separate with commas. See '
+                               'header_patterns_by_source.txt for every source.')
     return parser
 
 
@@ -5488,7 +5515,7 @@ if __name__ == "__main__":
                 rights, provider_id, provider_name, attribution,
                 figure_text, args.font_conv_map, ocr_engine_image_text,
                 args.font_model, args.font_lang, args.font_detect, args.show_fonts,
-                ocr_engine_pdf_parser, args.keep_xml)
+                ocr_engine_pdf_parser, args.keep_xml, args.header_patterns)
     # margins = compute_optimal_char_margin(pdf_path)
     char_margin = args.char_margin # str(margins)
     word_margin = args.word_margin # str(margins['word_margin'])

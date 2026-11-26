@@ -64,7 +64,8 @@ def process_case(job):
             font_conv_map=job['font_conv'],
             font_lang=job['font_lang'],
             font_detect=job['font_detect'],
-            show_fonts=job['font_names']
+            show_fonts=job['font_names'],
+            header_patterns=job['header_patterns']
         )
 
         # Parse PDF
@@ -277,7 +278,7 @@ class TestPdfToHtmlDiff(unittest.TestCase):
         for key in ('pdf_type', 'char_margin', 'word_margin', 'line_margin',
                     'start_page', 'end_page', 'server_root', 'public_base_url',
                     'rights', 'provider_id', 'provider_name', 'attribution',
-                    'font_conv', 'font_lang'):
+                    'font_conv', 'font_lang', 'header_patterns'):
             job[key] = params.get(key)
 
         for key in ('is_amendment', 'has_sidenotes', 'scanned_copy', 'table_extract',
@@ -418,6 +419,7 @@ class TestPdfToHtmlDiff(unittest.TestCase):
                     font_detect = cls._parse_bool(row.get('font_detect', ''),
                                                   default=True)
                     font_names = cls._parse_bool(row.get('font_names', ''))
+                    header_patterns = row.get('header_patterns', '').strip() or None
 
                     base_name = pdf_path.stem
                     if scanned_copy:
@@ -463,6 +465,7 @@ class TestPdfToHtmlDiff(unittest.TestCase):
                         'font_lang': font_lang,
                         'font_detect': font_detect,
                         'font_names': font_names,
+                        'header_patterns': header_patterns,
                         'expected_html': cls.expected_output_dir / f"{base_name}.{expected_file}",
                         'actual_html': cls.actual_output_dir / f"{base_name}.{expected_file}"
                     })
@@ -487,7 +490,7 @@ class TestPdfToHtmlDiff(unittest.TestCase):
                      min_img_pixels = 0, server_root = None, public_base_url = None,
                      rights = None, provider_id = None, provider_name = None, attribution = None,
                      font_conv = None, font_lang = None, font_detect = True,
-                     font_names = False):
+                     font_names = False, header_patterns = None):
         """Process a single PDF file and generate HTML output, in this process."""
         job = self._build_job(test_case, {
             'pdf_type': pdf_type, 'is_amendment': is_amendment,
@@ -505,7 +508,8 @@ class TestPdfToHtmlDiff(unittest.TestCase):
             'provider_name': provider_name, 'attribution': attribution,
             'font_conv': font_conv, 'font_lang': font_lang,
             'font_detect': font_detect,
-            'font_names': font_names
+            'font_names': font_names,
+            'header_patterns': header_patterns
         })
 
         return self._apply_case_result(test_case, process_case(job))
