@@ -22,6 +22,7 @@ from .SebiCirculars import SebiCirculars
 from .Amendment import Amendment
 from .Utils import *
 from .HeaderPatterns import HeaderPatternSpec
+from .UnmarkedFootnotes import detect_unmarked_footnotes
 from .FontMapper import DynamicFontMapper
 from .Manifest import IIIFManifest
 from .Figure import PageImages
@@ -2445,6 +2446,7 @@ class Main:
             else:
                 page.get_footnotes(protected_tbs=protected_tbs)
             page.detect_footnote_blocks_by_style(protected_tbs)
+            detect_unmarked_footnotes(page, protected_tbs)
 
         if detect_header_footer:
             self.finalize_adaptive_header_footer_detection()

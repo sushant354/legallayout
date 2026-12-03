@@ -14,9 +14,11 @@ from .Utils import (
 
 CUSTOM_PREFIX = "re:"
 GUARD_SEPARATOR = "@"
-DECORATION = r'[:\-–—]'
+DECORATION = r'[:\-–—*]'
 GAP = r'[ \t\xa0_]*'
-HEADING_TAIL = GAP + r'(?:\(.+\))?' + GAP + r'(?=\n)'
+NOTE_FRONT = rf'\n{GAP}(?:{DECORATION}{GAP})*[\[(]?{GAP}'
+HEADING_NOTE = r'(?:\(.+\)|\[.+\])'
+HEADING_TAIL = GAP + HEADING_NOTE + '?' + rf'(?:{GAP}{DECORATION})*' + GAP + r'(?=\n)'
 LINE_TAIL = r'[^\n]*(?=\n)'
 
 
@@ -34,6 +36,9 @@ def phrase(txt):
     return r'[\s_]+'.join(spaced(x) for x in txt.split())
 
 
+PER_COURT_INITIALS = r'P[\s_]*\.?[\s_]*C[\s_]*\.?'
+
+
 def qualified(qualifiers, kinds=("ORDER", "JUDGMENT", "JUDGEMENT")):
     return [f"{q} {k}".strip() for k in kinds for q in qualifiers]
 
@@ -44,8 +49,10 @@ def decorated_regex(alternatives, tail):
 
 
 class PatternDef:
-    def __init__(self, name, regex, flags=0, body_start=False, phrases=(), indic=(), tail=HEADING_TAIL):
+    def __init__(self, name, regex, flags=0, body_start=False, phrases=(), indic=(), tail=HEADING_TAIL, strict=()):
         self.name = name
+        self.strict = tuple(strict)
+        self.extra = ()
         self.regex = re.compile(regex, flags)
         self.body_start = body_start
         self.phrases = tuple(phrases)
@@ -58,21 +65,31 @@ class PatternDef:
         alternatives = [phrase(p) for p in self.phrases] + [fn() for fn in self.indic]
         return re.compile(decorated_regex(alternatives, self.tail), re.I)
 
+    def variants(self):
+        result = []
+        decorated = self.decorated()
+        if decorated is not None:
+            result.append(decorated)
+        if self.strict:
+            result.append(re.compile(decorated_regex(list(self.strict), HEADING_TAIL), re.I))
+        result.extend(re.compile(regex, re.I) for regex in self.extra)
+        return result
+
 
 MONTHS = 'January|February|March|April|May|June|July|August|September|October|November|December'
 
 PATTERNS = {}
 
 
-def register_pattern(name, regex, flags=0, body_start=False, phrases=(), indic=(), tail=HEADING_TAIL):
-    PATTERNS[name] = PatternDef(name, regex, flags, body_start, phrases, indic, tail)
+def register_pattern(name, regex, flags=0, body_start=False, phrases=(), indic=(), tail=HEADING_TAIL, strict=()):
+    PATTERNS[name] = PatternDef(name, regex, flags, body_start, phrases, indic, tail, strict)
     return PATTERNS[name]
 
 
 register_pattern(
     'order_start',
     r'\n[ \t:]*(ORDER|JUDGMENT|JUDGEMENT|J U D G M E N T|J U D G E M E N T|O R D E R|CAV\s*(JUDGMENT|JUDGEMNT)|COMMON\s*ORDER|Common\s+Order)[ ]*(\(.+\))?[ \t]*(:|\n)',
-    phrases=qualified(("", "CAV", "COMMON")),
+    phrases=qualified(("", "CAV", "COMMON", "FINAL", "INTERIM")),
     indic=(indic_order_alternation, indic_judgment_alternation, indic_common_order_alternation, indic_qualified_alternation),
 )
 register_pattern(
@@ -121,6 +138,7 @@ register_pattern(
     phrases=("BY THE COURT", "BY COURT", "PER COURT"),
     indic=(indic_by_the_court_alternation,),
     tail=LINE_TAIL,
+    strict=(PER_COURT_INITIALS,),
 )
 register_pattern(
     'oral_order',
@@ -244,21 +262,45 @@ register_pattern(
     phrases=qualified(ORDER_QUALIFIERS),
     indic=(indic_order_alternation, indic_judgment_alternation, indic_common_order_alternation, indic_qualified_alternation),
 )
+JUDGMENT_QUALIFIERS = ("", "THE", "FINAL", "INTERIM", "CAV", "EX PARTE")
+JUDGMENT_HEADINGS = qualified(JUDGMENT_QUALIFIERS, kinds=("JUDGMENT", "JUDGEMENT"))
+
+register_pattern(
+    'judgment',
+    decorated_regex([phrase(p) for p in JUDGMENT_HEADINGS], HEADING_TAIL),
+    flags=re.IGNORECASE,
+    phrases=JUDGMENT_HEADINGS,
+    indic=(indic_judgment_alternation,),
+)
 register_pattern(
     'per_honourable',
-    rf"\n[ \t]*\(?[ \t]*per\b[: \t.\-]*(?:the[ \t]+)?{HONOURABLE}[^\n]*",
+    rf"{NOTE_FRONT}per\b[: \t.\-]*(?:the[ \t]+)?{HONOURABLE}[^\n]*",
     flags=re.IGNORECASE,
 )
 register_pattern(
     'honourable_justice',
-    rf"\n[ \t]*\(?[ \t]*(?:the[ \t]+)?{HONOURABLE}\b[^\n]{{0,60}}?justice\b[^\n]*",
+    rf"{NOTE_FRONT}(?:the[ \t]+)?{HONOURABLE}\b[^\n]{{0,60}}?justice\b[^\n]*",
     flags=re.IGNORECASE,
 )
 register_pattern(
     'justice_coram',
-    rf"\n[ \t]*\(?[ \t]*(?:per|coram)\b[: \t.\-]*{JUSTICE_TITLE}[^\n]*",
+    rf"{NOTE_FRONT}(?:per|coram)\b[: \t.\-]*{JUSTICE_TITLE}[^\n]*",
     flags=re.IGNORECASE,
 )
+
+
+def register_extra(name, *regexes):
+    PATTERNS[name].extra = PATTERNS[name].extra + tuple(regexes)
+
+
+JUDGE_TITLE = r'(?:C\.[ ]?J|J{1,2}|Judge|Justice|Chief[ ]Justice)'
+NOTE_END = r'[ \t]*(?:\(?oral\)?)?(?:[ \t]*[:\-\u2013\u2014*.])*[ \t]*(?=\n)'
+CLOSED_JUDGE = rf',[ \xa0]*{JUDGE_TITLE}\.?[ \t]*[\]\)]{NOTE_END}'
+PER_JUDGE_NOTE = rf'{NOTE_FRONT}(?:per|coram)\b[^\n]{{1,100}}?,[ \t]*{JUDGE_TITLE}\.?[ \t]*[\]\)]?{NOTE_END}'
+
+register_extra('judge_start', CLOSED_JUDGE, PER_JUDGE_NOTE)
+register_extra('per_justice', CLOSED_JUDGE, PER_JUDGE_NOTE)
+register_extra('per_judge', PER_JUDGE_NOTE)
 
 
 def late_start_guard(ratio):
@@ -295,9 +337,9 @@ class SourceProfile:
 
 
 DEFAULT_ORDER = (
-    'oral_order', 'order_start', 'common_judgment', 'judge_start', 'judge_start2',
-    'dot_line', 'facts_start', 'respondent_end', 'para_num_start', 'date_end',
-    'justice_line', 'by_court',
+    'oral_order', 'order_start', 'judgment', 'common_judgment', 'by_court',
+    'judge_start', 'judge_start2', 'dot_line', 'facts_start', 'respondent_end',
+    'para_num_start', 'date_end', 'justice_line',
 )
 
 SOURCES = {}
@@ -344,6 +386,8 @@ register_source('patna', SOURCES['patna_orders'].entries)
 register_source('chattisgarhnic', SOURCES['chattisgarh'].entries)
 register_source('madrasjudis', SOURCES['chennai'].entries)
 register_source('amravati', ('order_judgment_variants', 'per_honourable', 'honourable_justice', 'justice_coram', 'judge_start', 'per_justice', 'respondent_end', 'para_num_start'))
+BOMBAY_LEAD = ('judgment', 'oral_order', 'by_court', 'order_start')
+register_source('bombay', BOMBAY_LEAD + tuple(entry for entry in DEFAULT_ORDER if entry not in BOMBAY_LEAD))
 register_source('kerala', guarded(DEFAULT_ORDER, 'second_occurrence', only='order_start'))
 register_source('itat', ('itat_per', 'oral_order', 'order_start', 'itat_order_start'), prefix=True)
 register_source('cat', ('cat_member', 'cat_per', 'oral_order', 'order_start', 'itat_order_start'), prefix=True)
@@ -431,10 +475,7 @@ def build_slot(entry):
             )
         guard = GUARDS[guard_name]
     definition = PATTERNS[name]
-    regexes = [definition.regex]
-    variant = definition.decorated()
-    if variant is not None:
-        regexes.append(variant)
+    regexes = [definition.regex] + definition.variants()
     return PatternSlot(text, regexes, definition.body_start, guard)
 
 
@@ -524,10 +565,17 @@ def usage_text():
     lines.append("                                       the first 2/3 of the text (the kerala order_start rule)")
     lines.append("")
     lines.append("What every pattern also understands")
-    lines.append("  The heading patterns (" + ", ".join(sorted(n for n, d in PATTERNS.items() if d.phrases or d.indic)) + ")")
+    lines.append("  The heading patterns (" + ", ".join(sorted(n for n, d in PATTERNS.items() if d.variants())) + ")")
     lines.append("  are tried together with a spaced / decorated form of the same words, the way the")
     lines.append("  built-in tiers read them: 'O R D E R', '::ORDER::', ':::JUDGMENT:::', '-::JUDGMENT::-',")
-    lines.append("  'ORDER:::', 'AWARD-::', with the Indic words of detect_header_pre. The extra form sits at the")
+    lines.append("  'ORDER:::', 'AWARD-::', with the Indic words of detect_header_pre. A heading may carry one note in")
+    lines.append("  round or square brackets, with ':' or '-' after it: 'JUDGMENT (Per X, J.)', 'JUDGMENT [ Per X, J.] :'.")
+    lines.append("  The judge-line patterns (judge_start, per_justice, per_judge) also read a bracketed judge note such as")
+    lines.append("  '[Per Naresh H. Patil, J.]', '(Per X, J.) :', '[Coram: X, C.J.]' (per_judge also without the brackets).")
+    lines.append("  ':', '-', en/em dash and '*' count as decoration in front of and behind all of these rows:")
+    lines.append("  '*ORDER*', '** JUDGMENT:**', '*[Per X, J]*', '* - [Per X, J] - *', '*P.C.*', '*(per Hon'ble Sri Justice X)*'.")
+    lines.append("  by_court also reads a row that")
+    lines.append("  is only 'P.C.' (any spacing, optional ':' or '-'). The extra form sits at the")
     lines.append("  same priority as the original pattern and has to end the row.")
     lines.append("  Every match is also checked like the built-in tiers: a match on a closing row (no full-width")
     lines.append("  text after it) is ignored.")
@@ -540,7 +588,7 @@ def usage_text():
     for name in sorted(PATTERNS):
         definition = PATTERNS[name]
         kind = "body start" if definition.body_start else "header end"
-        extra = ", spaced/decorated form" if (definition.phrases or definition.indic) else ""
+        extra = ", extra forms (spaced/decorated, bracketed)" if definition.variants() else ""
         lines.append(f"  {name:<20} {kind}{extra}")
     lines.append("")
     lines.append("Sources")

@@ -27,10 +27,17 @@ Extra entries a list may hold
                                        the first 2/3 of the text (the kerala order_start rule)
 
 What every pattern also understands
-  The heading patterns (by_court, common_judgment, itat_order_start, judgement_start, oral_order, order_judgment_variants, order_start, present)
+  The heading patterns (by_court, common_judgment, itat_order_start, judge_start, judgement_start, judgment, oral_order, order_judgment_variants, order_start, per_judge, per_justice, present)
   are tried together with a spaced / decorated form of the same words, the way the
   built-in tiers read them: 'O R D E R', '::ORDER::', ':::JUDGMENT:::', '-::JUDGMENT::-',
-  'ORDER:::', 'AWARD-::', with the Indic words of detect_header_pre. The extra form sits at the
+  'ORDER:::', 'AWARD-::', with the Indic words of detect_header_pre. A heading may carry one note in
+  round or square brackets, with ':' or '-' after it: 'JUDGMENT (Per X, J.)', 'JUDGMENT [ Per X, J.] :'.
+  The judge-line patterns (judge_start, per_justice, per_judge) also read a bracketed judge note such as
+  '[Per Naresh H. Patil, J.]', '(Per X, J.) :', '[Coram: X, C.J.]' (per_judge also without the brackets).
+  ':', '-', en/em dash and '*' count as decoration in front of and behind all of these rows:
+  '*ORDER*', '** JUDGMENT:**', '*[Per X, J]*', '* - [Per X, J] - *', '*P.C.*', '*(per Hon'ble Sri Justice X)*'.
+  by_court also reads a row that
+  is only 'P.C.' (any spacing, optional ':' or '-'). The extra form sits at the
   same priority as the original pattern and has to end the row.
   Every match is also checked like the built-in tiers: a match on a closing row (no full-width
   text after it) is ignored.
@@ -41,12 +48,12 @@ Where the header ends
 
 Patterns
   allbd_judge          header end
-  by_court             header end, spaced/decorated form
+  by_court             header end, extra forms (spaced/decorated, bracketed)
   cat_member           header end
   cat_per              header end
   cci_order            header end
   cic_info             header end
-  common_judgment      header end, spaced/decorated form
+  common_judgment      header end, extra forms (spaced/decorated, bracketed)
   date_end             header end
   date_end_cic         header end
   date_end_jh1         header end
@@ -56,27 +63,28 @@ Patterns
   facts_start          header end
   honourable_justice   header end
   honourable_start     header end
-  itat_order_start     header end, spaced/decorated form
+  itat_order_start     header end, extra forms (spaced/decorated, bracketed)
   itat_per             header end
-  judge_start          header end
+  judge_start          header end, extra forms (spaced/decorated, bracketed)
   judge_start2         header end
-  judgement_start      header end, spaced/decorated form
+  judgement_start      header end, extra forms (spaced/decorated, bracketed)
+  judgment             header end, extra forms (spaced/decorated, bracketed)
   justice_coram        header end
   justice_line         header end
   manu_judge           header end
   member_end           header end
-  oral_order           header end, spaced/decorated form
-  order_judgment_variants header end, spaced/decorated form
-  order_start          header end, spaced/decorated form
+  oral_order           header end, extra forms (spaced/decorated, bracketed)
+  order_judgment_variants header end, extra forms (spaced/decorated, bracketed)
+  order_start          header end, extra forms (spaced/decorated, bracketed)
   orissa_judge_start   header end
   para_num_start       body start
   per_coram            header end
   per_honable          header end
   per_honourable       header end
-  per_judge            header end
-  per_justice          header end
+  per_judge            header end, extra forms (spaced/decorated, bracketed)
+  per_justice          header end, extra forms (spaced/decorated, bracketed)
   petlawyer            header end
-  present              header end, spaced/decorated form
+  present              header end, extra forms (spaced/decorated, bracketed)
   resplawyer           header end
   respondent_end       header end
 
@@ -91,6 +99,11 @@ Sources
     by name : -hp amravati
     as list : -hp order_judgment_variants,per_honourable,honourable_justice,justice_coram,judge_start,per_justice,respondent_end,para_num_start
     python  : header_patterns=['order_judgment_variants', 'per_honourable', 'honourable_justice', 'justice_coram', 'judge_start', 'per_justice', 'respondent_end', 'para_num_start']
+
+  bombay
+    by name : -hp bombay
+    as list : -hp judgment,oral_order,by_court,order_start,common_judgment,judge_start,judge_start2,dot_line,facts_start,respondent_end,para_num_start,date_end,justice_line
+    python  : header_patterns=['judgment', 'oral_order', 'by_court', 'order_start', 'common_judgment', 'judge_start', 'judge_start2', 'dot_line', 'facts_start', 'respondent_end', 'para_num_start', 'date_end', 'justice_line']
 
   cci
     by name : -hp cci
@@ -129,8 +142,8 @@ Sources
 
   default
     by name : -hp default
-    as list : -hp oral_order,order_start,common_judgment,judge_start,judge_start2,dot_line,facts_start,respondent_end,para_num_start,date_end,justice_line,by_court
-    python  : header_patterns=['oral_order', 'order_start', 'common_judgment', 'judge_start', 'judge_start2', 'dot_line', 'facts_start', 'respondent_end', 'para_num_start', 'date_end', 'justice_line', 'by_court']
+    as list : -hp oral_order,order_start,judgment,common_judgment,by_court,judge_start,judge_start2,dot_line,facts_start,respondent_end,para_num_start,date_end,justice_line
+    python  : header_patterns=['oral_order', 'order_start', 'judgment', 'common_judgment', 'by_court', 'judge_start', 'judge_start2', 'dot_line', 'facts_start', 'respondent_end', 'para_num_start', 'date_end', 'justice_line']
 
   delhi
     by name : -hp delhi
@@ -159,8 +172,8 @@ Sources
 
   kerala
     by name : -hp kerala
-    as list : -hp oral_order,order_start@second_occurrence,common_judgment,judge_start,judge_start2,dot_line,facts_start,respondent_end,para_num_start,date_end,justice_line,by_court
-    python  : header_patterns=['oral_order', 'order_start@second_occurrence', 'common_judgment', 'judge_start', 'judge_start2', 'dot_line', 'facts_start', 'respondent_end', 'para_num_start', 'date_end', 'justice_line', 'by_court']
+    as list : -hp oral_order,order_start@second_occurrence,judgment,common_judgment,by_court,judge_start,judge_start2,dot_line,facts_start,respondent_end,para_num_start,date_end,justice_line
+    python  : header_patterns=['oral_order', 'order_start@second_occurrence', 'judgment', 'common_judgment', 'by_court', 'judge_start', 'judge_start2', 'dot_line', 'facts_start', 'respondent_end', 'para_num_start', 'date_end', 'justice_line']
 
   lawcomission
     no header: the whole document is judgment text
